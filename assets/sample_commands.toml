@@ -1,0 +1,251 @@
+version = 1
+
+[[commands]]
+id = "nmap_tcp_syn"
+category = "network"
+title = "Nmap SYN scan"
+command = "nmap -sS -T4 {target}"
+description = "基本的な TCP SYN スキャンを実行します。"
+memo = "初動確認向け。対象が大きいときはポート範囲やタイミングを調整する。"
+tags = ["nmap", "scan", "network"]
+favorite = true
+
+[[commands]]
+id = "nmap_service"
+category = "network"
+title = "Nmap service detection"
+command = "nmap -sV -Pn {target}"
+description = "開いているサービスのバージョン判定を行います。"
+memo = "ICMP が通らない環境向けに -Pn を付けている。"
+tags = ["nmap", "service", "enumeration"]
+favorite = false
+
+[[commands]]
+id = "nmap_ping_sweep"
+category = "network"
+title = "Nmap ping sweep"
+command = "nmap -sn {target}"
+description = "ホスト生存確認をまとめて行います。"
+memo = "CIDR を指定して内部ネットワークの生存確認に使う。"
+tags = ["nmap", "discovery", "icmp"]
+favorite = false
+
+[[commands]]
+id = "netcat_banner"
+category = "network"
+title = "Netcat banner grab"
+command = "nc -nv {target} {port}"
+description = "指定ホスト・ポートへ接続してバナー確認を行います。"
+memo = "ポートは 22 / 80 / 443 / 25 などを都度差し替える。"
+tags = ["nc", "banner", "network"]
+favorite = false
+
+[[commands]]
+id = "tcpdump_host_capture"
+category = "network"
+title = "tcpdump host capture"
+command = "sudo tcpdump -ni any host {target}"
+description = "対象ホストとの通信だけを絞ってキャプチャします。"
+memo = "macOS では権限が必要。インターフェース固定なら any を置き換える。"
+tags = ["tcpdump", "pcap", "traffic"]
+favorite = false
+
+[[commands]]
+id = "ffuf_dir"
+category = "web"
+title = "ffuf directory fuzzing"
+command = "ffuf -u https://{target}/FUZZ -w /usr/share/wordlists/dirb/common.txt"
+description = "ディレクトリ列挙のテンプレートです。"
+memo = "レスポンスコードや拡張子は状況に応じて追加する。"
+tags = ["ffuf", "fuzzing", "web"]
+favorite = true
+
+[[commands]]
+id = "sqlmap_basic"
+category = "web"
+title = "sqlmap basic"
+command = "sqlmap -u \"https://{target}/item.php?id=1\" --batch"
+description = "対象 URL に対する基本的な sqlmap 実行例です。"
+memo = "Cookie や POST パラメータが必要なら手動で追加する。"
+tags = ["sqlmap", "sqli", "web"]
+favorite = false
+
+[[commands]]
+id = "curl_headers"
+category = "web"
+title = "Fetch HTTP headers"
+command = "curl -I -k https://{target}"
+description = "HTTP レスポンスヘッダだけを確認します。"
+memo = "リダイレクトも追いたい場合は -L を追加する。"
+tags = ["curl", "http", "headers"]
+favorite = true
+
+[[commands]]
+id = "curl_robots"
+category = "web"
+title = "Fetch robots.txt"
+command = "curl -sS https://{target}/robots.txt"
+description = "robots.txt を取得して隠しパスのヒントを見ます。"
+memo = "ホストだけ変えればすぐ見られるので初動向け。"
+tags = ["curl", "robots", "web"]
+favorite = false
+
+[[commands]]
+id = "curl_security_txt"
+category = "web"
+title = "Fetch security.txt"
+command = "curl -sS https://{target}/.well-known/security.txt"
+description = "security.txt の有無と連絡先情報を確認します。"
+memo = "ルート直下の security.txt も必要なら合わせて確認する。"
+tags = ["curl", "security.txt", "web"]
+favorite = false
+
+[[commands]]
+id = "openssl_s_client"
+category = "tls"
+title = "Inspect TLS certificate"
+command = "openssl s_client -connect {target}:443 -servername {target}"
+description = "TLS 証明書やハンドシェイク内容を確認します。"
+memo = "SNI が必要なので -servername を忘れない。"
+tags = ["openssl", "tls", "certificate"]
+favorite = false
+
+[[commands]]
+id = "openssl_cert_dates"
+category = "tls"
+title = "TLS certificate dates"
+command = "echo | openssl s_client -connect {target}:443 -servername {target} 2>/dev/null | openssl x509 -noout -dates -issuer -subject"
+description = "証明書の有効期限と issuer / subject を抽出します。"
+memo = "証明書の期限切れや誤配布の確認に便利。"
+tags = ["openssl", "x509", "tls"]
+favorite = true
+
+[[commands]]
+id = "nmap_ssl_ciphers"
+category = "tls"
+title = "Enumerate TLS ciphers"
+command = "nmap --script ssl-enum-ciphers -p 443 {target}"
+description = "443 番ポートの TLS cipher を列挙します。"
+memo = "443 以外の TLS ポートを調べる場合はポート番号を変更する。"
+tags = ["nmap", "tls", "cipher"]
+favorite = false
+
+[[commands]]
+id = "ripgrep_todo"
+category = "local"
+title = "Find TODO comments"
+command = "rg -n \"TODO|FIXME\" {path}"
+description = "コードベースから TODO / FIXME を素早く抽出します。"
+memo = "レビューや棚卸しの起点として便利。"
+tags = ["rg", "search", "local"]
+favorite = true
+
+[[commands]]
+id = "ripgrep_secrets"
+category = "local"
+title = "Search possible secrets"
+command = "rg -n \"(API_KEY|SECRET|TOKEN|PASSWORD|AWS_ACCESS_KEY_ID)\" {path}"
+description = "平文 secret の候補をざっと検索します。"
+memo = "誤検知は多いので人の目で再確認する。"
+tags = ["rg", "secrets", "local"]
+favorite = true
+
+[[commands]]
+id = "lsof_listening"
+category = "local"
+title = "List listening sockets"
+command = "lsof -nP -iTCP -sTCP:LISTEN"
+description = "LISTEN 状態の TCP ソケットを表示します。"
+memo = "macOS と Linux の両方で使いやすい待受確認コマンド。"
+tags = ["lsof", "ports", "listen"]
+favorite = false
+
+[[commands]]
+id = "find_suid"
+category = "local"
+title = "Find SUID binaries"
+command = "find / -perm -4000 -type f 2>/dev/null"
+description = "SUID ビット付き実行ファイルを列挙します。"
+memo = "台数が多いと重いので範囲を絞ると見やすい。"
+tags = ["find", "suid", "local"]
+favorite = false
+
+[[commands]]
+id = "shasum_file"
+category = "forensics"
+title = "SHA-256 hash"
+command = "shasum -a 256 {file}"
+description = "対象ファイルの SHA-256 ハッシュを計算します。"
+memo = "macOS 標準の shasum を使うのでクロスプラットフォーム向け。"
+tags = ["hash", "sha256", "forensics"]
+favorite = true
+
+[[commands]]
+id = "file_identify"
+category = "forensics"
+title = "Identify file type"
+command = "file {file}"
+description = "ファイル種別やアーキテクチャを確認します。"
+memo = "拡張子だけで判断しないための基本確認。"
+tags = ["file", "magic", "forensics"]
+favorite = false
+
+[[commands]]
+id = "strings_extract"
+category = "forensics"
+title = "Extract printable strings"
+command = "strings -a {file} | less"
+description = "バイナリから可読文字列を抽出して確認します。"
+memo = "URL や API key っぽい文字列の初動確認に便利。"
+tags = ["strings", "binary", "forensics"]
+favorite = false
+
+[[commands]]
+id = "xxd_preview"
+category = "forensics"
+title = "Hex preview with xxd"
+command = "xxd -g 1 -l 256 {file}"
+description = "ファイル先頭 256 byte を hex で確認します。"
+memo = "ヘッダ確認や簡単なシグネチャ確認向け。"
+tags = ["xxd", "hex", "forensics"]
+favorite = false
+
+[[commands]]
+id = "dig_any"
+category = "recon"
+title = "dig ANY-like overview"
+command = "dig {domain} ANY +multiline"
+description = "対象ドメインの DNS レコードを広く確認します。"
+memo = "ANY が制限される環境では A / AAAA / MX / TXT を個別に引く。"
+tags = ["dig", "dns", "recon"]
+favorite = true
+
+[[commands]]
+id = "dig_ns"
+category = "recon"
+title = "List NS records"
+command = "dig {domain} NS +short"
+description = "ネームサーバ情報を簡潔に表示します。"
+memo = "委任先や管理境界の把握に使う。"
+tags = ["dig", "dns", "ns"]
+favorite = false
+
+[[commands]]
+id = "host_lookup"
+category = "recon"
+title = "Host lookup"
+command = "host {domain}"
+description = "A / AAAA / MX などの基本情報をざっと見ます。"
+memo = "dig より手早く見たいとき向け。"
+tags = ["host", "dns", "recon"]
+favorite = false
+
+[[commands]]
+id = "whois_lookup"
+category = "recon"
+title = "WHOIS lookup"
+command = "whois {domain}"
+description = "WHOIS 情報を取得します。"
+memo = "レジストラや abuse 連絡先の確認向け。"
+tags = ["whois", "recon", "domain"]
+favorite = false
