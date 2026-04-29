@@ -47,10 +47,8 @@ MVP では以下を提供します。
 GitHub から入れる場合:
 
 ```zsh
-cargo install --git <repo-url>
+cargo install --git https://github.com/KASAHARA-Kyohei/cmdnote.git
 ```
-
-公開時は `<repo-url>` を実際の GitHub URL に置き換えてください。
 
 ローカルリポジトリから入れる場合:
 
