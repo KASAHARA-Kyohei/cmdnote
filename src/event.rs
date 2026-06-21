@@ -5,6 +5,7 @@ use crossterm::event::{self, Event as CrosstermEvent, KeyEvent};
 
 pub enum Event {
     Key(KeyEvent),
+    Paste(String),
     Resize,
     Tick,
 }
@@ -22,6 +23,7 @@ impl EventHandler {
         if event::poll(self.tick_rate).context("イベント待機に失敗しました")? {
             match event::read().context("イベントの読み取りに失敗しました")? {
                 CrosstermEvent::Key(key) => Ok(Event::Key(key)),
+                CrosstermEvent::Paste(text) => Ok(Event::Paste(text)),
                 CrosstermEvent::Resize(_, _) => Ok(Event::Resize),
                 _ => Ok(Event::Tick),
             }

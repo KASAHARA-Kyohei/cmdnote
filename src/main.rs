@@ -16,7 +16,7 @@ use std::io::{self, Write};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use crossterm::event::KeyEventKind;
+use crossterm::event::{DisableBracketedPaste, EnableBracketedPaste, KeyEventKind};
 use crossterm::execute;
 use crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
@@ -223,7 +223,8 @@ fn shell_name(shell: ShellKind) -> &'static str {
 fn init_terminal() -> Result<Terminal<CrosstermBackend<TerminalWriter>>> {
     enable_raw_mode().context("raw mode を有効にできませんでした")?;
     let mut output = terminal_writer()?;
-    execute!(output, EnterAlternateScreen).context("代替スクリーンに切り替えられませんでした")?;
+    execute!(output, EnterAlternateScreen, EnableBracketedPaste)
+        .context("代替スクリーンに切り替えられませんでした")?;
     let backend = CrosstermBackend::new(output);
     Terminal::new(backend).context("ターミナルを初期化できませんでした")
 }
@@ -245,8 +246,12 @@ fn terminal_writer() -> Result<TerminalWriter> {
 
 fn restore_terminal(terminal: &mut Terminal<CrosstermBackend<TerminalWriter>>) -> Result<()> {
     disable_raw_mode().context("raw mode を終了できませんでした")?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)
-        .context("代替スクリーンを終了できませんでした")?;
+    execute!(
+        terminal.backend_mut(),
+        DisableBracketedPaste,
+        LeaveAlternateScreen
+    )
+    .context("代替スクリーンを終了できませんでした")?;
     terminal
         .show_cursor()
         .context("カーソルを再表示できませんでした")?;
@@ -263,6 +268,7 @@ fn run_app(terminal: &mut Terminal<CrosstermBackend<TerminalWriter>>, app: &mut 
 
         match events.next()? {
             Event::Key(key) if key.kind == KeyEventKind::Press => app.handle_key_event(key)?,
+            Event::Paste(text) => app.handle_paste(&text),
             Event::Resize | Event::Tick => {}
             Event::Key(_) => {}
         }

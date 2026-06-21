@@ -102,7 +102,11 @@ impl App {
                 self.state.focus = self.state.focus.next();
                 self.state.set_status(DEFAULT_STATUS);
             }
-            KeyCode::BackTab | KeyCode::Left | KeyCode::Char('h') => {
+            KeyCode::BackTab | KeyCode::Left => {
+                self.state.focus = self.state.focus.previous();
+                self.state.set_status(DEFAULT_STATUS);
+            }
+            KeyCode::Char('h') if !key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.state.focus = self.state.focus.previous();
                 self.state.set_status(DEFAULT_STATUS);
             }
@@ -121,6 +125,26 @@ impl App {
         Ok(())
     }
 
+    pub fn handle_paste(&mut self, text: &str) {
+        if self.state.search_mode {
+            self.state
+                .search_query
+                .push_str(&normalize_pasted_text(text));
+            self.refresh_commands();
+            return;
+        }
+
+        if let Some(form) = self.state.command_form.as_mut() {
+            form.insert_str(text);
+            form.clear_errors();
+            return;
+        }
+
+        if let Some(form) = self.state.placeholder_form.as_mut() {
+            form.insert_str(text);
+        }
+    }
+
     fn handle_search_input(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Esc => {
@@ -135,7 +159,7 @@ impl App {
                     self.state.visible_command_indices.len()
                 ));
             }
-            KeyCode::Backspace => {
+            _ if is_backspace_key(key) => {
                 self.state.search_query.pop();
                 self.refresh_commands();
             }
@@ -143,7 +167,7 @@ impl App {
                 self.state.search_query.clear();
                 self.refresh_commands();
             }
-            KeyCode::Char(ch) => {
+            KeyCode::Char(ch) if is_text_input_key(key) => {
                 self.state.search_query.push(ch);
                 self.refresh_commands();
             }
@@ -176,7 +200,7 @@ impl App {
                 }
             }
             KeyCode::Enter => self.submit_command_form()?,
-            KeyCode::Backspace => {
+            _ if is_backspace_key(key) => {
                 if let Some(form) = self.state.command_form.as_mut() {
                     form.backspace();
                     form.clear_errors();
@@ -200,7 +224,7 @@ impl App {
                     form.clear_errors();
                 }
             }
-            KeyCode::Char(ch) => {
+            KeyCode::Char(ch) if is_text_input_key(key) => {
                 if let Some(form) = self.state.command_form.as_mut() {
                     if current_field == Some(CommandFormField::Favorite) {
                         match ch {
@@ -238,7 +262,7 @@ impl App {
                 }
             }
             KeyCode::Enter => self.submit_placeholder_form(),
-            KeyCode::Backspace => {
+            _ if is_backspace_key(key) => {
                 if let Some(form) = self.state.placeholder_form.as_mut() {
                     form.backspace();
                 }
@@ -248,7 +272,7 @@ impl App {
                     form.clear_current_field();
                 }
             }
-            KeyCode::Char(ch) => {
+            KeyCode::Char(ch) if is_text_input_key(key) => {
                 if let Some(form) = self.state.placeholder_form.as_mut() {
                     form.insert_char(ch);
                 }
@@ -567,6 +591,25 @@ impl App {
     }
 }
 
+fn is_backspace_key(key: KeyEvent) -> bool {
+    matches!(key.code, KeyCode::Backspace)
+        || matches!(key.code, KeyCode::Char('h')) && key.modifiers.contains(KeyModifiers::CONTROL)
+}
+
+fn is_text_input_key(key: KeyEvent) -> bool {
+    let non_text_modifiers = KeyModifiers::CONTROL
+        | KeyModifiers::ALT
+        | KeyModifiers::SUPER
+        | KeyModifiers::HYPER
+        | KeyModifiers::META;
+
+    !key.modifiers.intersects(non_text_modifiers)
+}
+
+fn normalize_pasted_text(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
 fn generate_command_id(title: &str, commands: &[crate::model::CommandItem]) -> String {
     let mut base = String::new();
     let mut last_was_separator = false;
@@ -601,8 +644,13 @@ fn generate_command_id(title: &str, commands: &[crate::model::CommandItem]) -> S
 
 #[cfg(test)]
 mod tests {
-    use super::generate_command_id;
-    use crate::model::CommandItem;
+    use std::path::PathBuf;
+
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+    use super::{App, generate_command_id};
+    use crate::form::{CommandFormField, PlaceholderFormState};
+    use crate::model::{CommandFile, CommandItem};
 
     fn sample_command(id: &str) -> CommandItem {
         CommandItem {
@@ -615,6 +663,37 @@ mod tests {
             tags: Vec::new(),
             favorite: false,
         }
+    }
+
+    fn sample_app() -> App {
+        App::new(
+            CommandFile {
+                version: 1,
+                commands: vec![
+                    CommandItem {
+                        id: "nmap".to_string(),
+                        category: "network".to_string(),
+                        title: "Nmap".to_string(),
+                        command: "nmap {target}".to_string(),
+                        description: String::new(),
+                        memo: String::new(),
+                        tags: Vec::new(),
+                        favorite: false,
+                    },
+                    CommandItem {
+                        id: "curl".to_string(),
+                        category: "web".to_string(),
+                        title: "Curl".to_string(),
+                        command: "curl {url}".to_string(),
+                        description: String::new(),
+                        memo: String::new(),
+                        tags: Vec::new(),
+                        favorite: false,
+                    },
+                ],
+            },
+            PathBuf::from("/tmp/cmdnote-test.toml"),
+        )
     }
 
     #[test]
@@ -639,5 +718,74 @@ mod tests {
     fn generate_command_id_falls_back_when_title_has_no_ascii_word() {
         let generated = generate_command_id("!!!", &[]);
         assert_eq!(generated, "command");
+    }
+
+    #[test]
+    fn command_form_treats_ctrl_h_as_backspace() {
+        let mut app = sample_app();
+        app.open_add_form();
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Char('h'), KeyModifiers::NONE))
+            .expect("plain h should be handled");
+        assert_eq!(app.state.command_form.as_ref().unwrap().data.category, "h");
+
+        app.handle_key_event(KeyEvent::new(KeyCode::Char('h'), KeyModifiers::CONTROL))
+            .expect("ctrl-h should be handled");
+        assert_eq!(app.state.command_form.as_ref().unwrap().data.category, "");
+    }
+
+    #[test]
+    fn search_paste_appends_query_and_refreshes_results() {
+        let mut app = sample_app();
+        app.state.search_mode = true;
+
+        app.handle_paste("nmap");
+
+        assert_eq!(app.state.search_query, "nmap");
+        assert_eq!(app.state.visible_command_indices.len(), 1);
+        assert_eq!(app.state.selected_command().unwrap().id, "nmap");
+    }
+
+    #[test]
+    fn command_form_paste_inserts_into_current_field() {
+        let mut app = sample_app();
+        app.open_add_form();
+
+        app.handle_paste("network\r\nscan");
+
+        assert_eq!(
+            app.state.command_form.as_ref().unwrap().data.category,
+            "network\nscan"
+        );
+    }
+
+    #[test]
+    fn command_form_paste_does_not_mutate_favorite_field() {
+        let mut app = sample_app();
+        app.open_add_form();
+        let form = app.state.command_form.as_mut().unwrap();
+        form.current_field = CommandFormField::Favorite;
+        form.data.favorite = false;
+
+        app.handle_paste("true");
+
+        assert!(!app.state.command_form.as_ref().unwrap().data.favorite);
+    }
+
+    #[test]
+    fn placeholder_form_paste_inserts_into_current_field() {
+        let mut app = sample_app();
+        app.state.placeholder_form = Some(PlaceholderFormState::new(
+            "Nmap",
+            "nmap {target}",
+            vec!["target".to_string()],
+        ));
+
+        app.handle_paste("127.0.0.1\rscan");
+
+        assert_eq!(
+            app.state.placeholder_form.as_ref().unwrap().fields[0].value,
+            "127.0.0.1\nscan"
+        );
     }
 }

@@ -163,6 +163,12 @@ impl CommandFormState {
         }
     }
 
+    pub fn insert_str(&mut self, text: &str) {
+        if let Some(value) = self.current_text_field_mut() {
+            value.push_str(&normalize_pasted_text(text));
+        }
+    }
+
     pub fn backspace(&mut self) {
         if let Some(value) = self.current_text_field_mut() {
             value.pop();
@@ -266,6 +272,12 @@ impl PlaceholderFormState {
         }
     }
 
+    pub fn insert_str(&mut self, text: &str) {
+        if let Some(field) = self.fields.get_mut(self.current_index) {
+            field.value.push_str(&normalize_pasted_text(text));
+        }
+    }
+
     pub fn backspace(&mut self) {
         if let Some(field) = self.fields.get_mut(self.current_index) {
             field.value.pop();
@@ -288,6 +300,10 @@ impl PlaceholderFormState {
 
         rendered
     }
+}
+
+fn normalize_pasted_text(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 #[derive(Debug, Clone)]
